@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lofi Boys · YouTube Uploader</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0f0f0f;
+      --surface:   #1a1a1a;
+      --border:    #2a2a2a;
+      --accent:    #ff4444;
+      --accent-dim:#cc3333;
+      --success:   #2ecc71;
+      --warning:   #f39c12;
+      --text:      #f1f1f1;
+      --muted:     #888;
+      --radius:    10px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 60px;
+    }
+
+    /* ── Header ── */
+    header { text-align: center; margin-bottom: 36px; }
+    header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.3px; }
+    header h1 span { color: var(--accent); }
+    header p { color: var(--muted); font-size: 0.85rem; margin-top: 6px; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 32px;
+      width: 100%;
+      max-width: 680px;
+    }
+
+    /* ── Drop zones ── */
+    .drop-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 28px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+      min-height: 140px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    }
+    .drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent); background: rgba(255,68,68,0.05); }
+    .drop-zone.has-file { border-color: var(--success); border-style: solid; }
+    .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .drop-icon  { font-size: 2rem; line-height: 1; }
+    .drop-label { font-size: 0.8rem; font-weight: 600; color: var(--text); }
+    .drop-hint  { font-size: 0.72rem; color: var(--muted); }
+    .drop-filename { font-size: 0.72rem; color: var(--success); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .thumb-preview { width: 100%; max-height: 80px; object-fit: cover; border-radius: 6px; display: none; margin-top: 4px; }
+
+    /* ── Fields ── */
+    .field { margin-bottom: 20px; }
+    .field label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 7px; letter-spacing: 0.4px; text-transform: uppercase; }
+    .field input[type="text"] {
+      width: 100%; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 14px; color: var(--text);
+      font-size: 0.9rem; outline: none; transition: border-color 0.2s;
+    }
+    .field input[type="text"]:focus { border-color: var(--accent); }
+    .field .hint { font-size: 0.73rem; color: var(--muted); margin-top: 6px; }
+    .field .hint span { color: var(--success); }
+
+    /* ── AI Generated checkbox ── */
+    .ai-row {
+      display: flex; align-items: flex-start; gap: 10px;
+      margin-bottom: 20px;
+      padding: 12px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .ai-row input[type="checkbox"] { width: 16px; height: 16px; margin-top: 2px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+    .ai-row label { font-size: 0.83rem; color: var(--text); cursor: pointer; line-height: 1.4; }
+    .ai-row label span { display: block; font-size: 0.73rem; color: var(--muted); margin-top: 2px; }
+
+    /* ── Channel selector ── */
+    .channel-row {
+      margin-bottom: 20px;
+    }
+    .channel-row label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 7px; letter-spacing: 0.4px; text-transform: uppercase; }
+    .channel-options { display: flex; gap: 10px; }
+    .channel-option {
+      flex: 1; display: flex; align-items: center; gap: 10px;
+      padding: 11px 14px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      cursor: pointer; transition: border-color 0.2s, background 0.2s;
+      font-size: 0.88rem;
+    }
+    .channel-option:hover { border-color: var(--accent); }
+    .channel-option.selected { border-color: var(--accent); background: rgba(255,68,68,0.07); }
+    .channel-option input[type="radio"] { accent-color: var(--accent); width: 15px; height: 15px; flex-shrink: 0; }
+    .channel-option .ch-name { font-weight: 600; }
+    .channel-option .ch-sub  { font-size: 0.72rem; color: var(--muted); margin-top: 1px; }
+
+    /* ── Upload button ── */
+    #upload-btn {
+      width: 100%; padding: 13px;
+      background: var(--accent); color: #fff;
+      border: none; border-radius: 8px;
+      font-size: 0.95rem; font-weight: 700; letter-spacing: 0.3px;
+      cursor: pointer; transition: background 0.2s, opacity 0.2s;
+    }
+    #upload-btn:hover:not(:disabled) { background: var(--accent-dim); }
+    #upload-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── Status panel ── */
+    #status-panel { display: none; margin-top: 24px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; }
+    #status-panel h3 { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); margin-bottom: 14px; }
+
+    .step { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 0.88rem; }
+    .step:last-of-type { border-bottom: none; }
+    .step-icon {
+      width: 22px; height: 22px; flex-shrink: 0;
+      border-radius: 50%; border: 2px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.7rem; transition: all 0.3s;
+    }
+    .step.running .step-icon { border-color: var(--accent); animation: spin 1s linear infinite; }
+    .step.done    .step-icon { border-color: var(--success); background: var(--success); color: #fff; }
+    .step.skipped .step-icon { border-color: var(--warning); }
+    .step.error   .step-icon { border-color: var(--accent); background: var(--accent); color: #fff; }
+
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+    .step-label  { flex: 1; }
+    .step-detail { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+    .progress-bar-wrap { height: 3px; background: var(--border); border-radius: 2px; margin-top: 6px; overflow: hidden; display: none; }
+    .progress-bar-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.4s ease; }
+
+    /* ── Result ── */
+    #result { display: none; margin-top: 20px; text-align: center; }
+    #result p { font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; }
+    #result a { display: inline-block; padding: 12px 28px; background: var(--accent); color: #fff; text-decoration: none; border-radius: 8px; font-weight: 700; font-size: 0.95rem; transition: background 0.2s; }
+    #result a:hover { background: var(--accent-dim); }
+
+    /* ── Error ── */
+    #error-msg { display: none; margin-top: 14px; background: rgba(255,68,68,0.1); border: 1px solid var(--accent); border-radius: 8px; padding: 12px 16px; font-size: 0.85rem; color: #ff8888; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>Lofi Boys <span>·</span> YouTube Uploader</h1>
+    <p>Drop your video &amp; thumbnail — Claude reads the visuals and writes the metadata automatically.</p>
+  </header>
+
+  <div class="card">
+
+    <!-- Drop zones -->
+    <div class="drop-row">
+      <div class="drop-zone" id="video-zone">
+        <input type="file" id="video-input" accept=".mp4" />
+        <div class="drop-icon">🎬</div>
+        <div class="drop-label">Video file</div>
+        <div class="drop-hint">.mp4 · drag or click</div>
+        <div class="drop-filename" id="video-name"></div>
+      </div>
+
+      <div class="drop-zone" id="thumb-zone">
+        <input type="file" id="thumb-input" accept=".jpg,.jpeg,.png,.webp" />
+        <div class="drop-icon" id="thumb-icon">🖼️</div>
+        <div class="drop-label" id="thumb-label">Thumbnail</div>
+        <div class="drop-hint" id="thumb-hint">JPG / PNG · drag or click</div>
+        <img class="thumb-preview" id="thumb-preview" alt="thumbnail preview" />
+        <div class="drop-filename" id="thumb-name"></div>
+      </div>
+    </div>
+
+    <!-- Mood hint (optional override) -->
+    <div class="field">
+      <label for="mood-input">Mood hint <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+      <input type="text" id="mood-input" placeholder="e.g. rainy night chill, late night study, romantic lo-fi..." />
+      <div class="hint"><span>Claude will analyse your video visuals automatically.</span> Use this only if you want to override or add extra direction.</div>
+    </div>
+
+    <!-- AI-generated content disclosure -->
+    <div class="ai-row">
+      <input type="checkbox" id="ai-generated" />
+      <label for="ai-generated">
+        My video contains AI-generated visuals
+        <span>Required by YouTube policy when artwork, animation, or backgrounds were created with AI tools (Midjourney, Sora, RunwayML, etc.)</span>
+      </label>
+    </div>
+
+    <!-- Channel selector -->
+    <div class="channel-row">
+      <label>Upload to channel</label>
+      <div class="channel-options">
+        <label class="channel-option" id="ch-main" onclick="selectChannel('main')">
+          <input type="radio" name="channel" value="main" checked />
+          <div>
+            <div class="ch-name">Main Channel</div>
+            <div class="ch-sub">Lofi Boys · primary account</div>
+          </div>
+        </label>
+        <label class="channel-option" id="ch-dilsey" onclick="selectChannel('dilsey')">
+          <input type="radio" name="channel" value="dilsey" />
+          <div>
+            <div class="ch-name">Dilsey Frame</div>
+            <div class="ch-sub">Secondary channel</div>
+          </div>
+        </label>
+      </div>
+    </div>
+
+    <!-- Upload button -->
+    <button id="upload-btn" disabled>Upload to YouTube</button>
+
+    <!-- Status panel (5 steps) -->
+    <div id="status-panel">
+      <h3>Pipeline status</h3>
+
+      <div class="step" id="step-analyse">
+        <div class="step-icon">1</div>
+        <div class="step-label">
+          Analysing video visuals
+          <div class="step-detail" id="detail-analyse"></div>
+        </div>
+      </div>
+
+      <div class="step" id="step-metadata">
+        <div class="step-icon">2</div>
+        <div class="step-label">
+          Generating metadata with Claude
+          <div class="step-detail" id="detail-metadata"></div>
+        </div>
+      </div>
+
+      <div class="step" id="step-upload">
+        <div class="step-icon">3</div>
+        <div class="step-label">
+          Uploading video to YouTube
+          <div class="progress-bar-wrap" id="progress-wrap">
+            <div class="progress-bar-fill" id="progress-fill"></div>
+          </div>
+          <div class="step-detail" id="detail-upload"></div>
+        </div>
+      </div>
+
+      <div class="step" id="step-thumbnail">
+        <div class="step-icon">4</div>
+        <div class="step-label">
+          Setting thumbnail
+          <div class="step-detail" id="detail-thumbnail"></div>
+        </div>
+      </div>
+
+      <div class="step" id="step-playlist">
+        <div class="step-icon">5</div>
+        <div class="step-label">
+          Adding to playlist
+          <div class="step-detail" id="detail-playlist"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div id="result">
+      <p>Your video is live on YouTube 🎉</p>
+      <a id="yt-link" href="#" target="_blank" rel="noopener">Watch on YouTube →</a>
+    </div>
+
+    <!-- Error -->
+    <div id="error-msg"></div>
+
+  </div>
+
+  <script>
+    // ── Channel selection ─────────────────────────────────────────────────────
+    let selectedChannel = 'main';
+
+    function selectChannel(ch) {
+      selectedChannel = ch;
+      document.getElementById('ch-main').classList.toggle('selected',   ch === 'main');
+      document.getElementById('ch-dilsey').classList.toggle('selected', ch === 'dilsey');
+    }
+    // Mark default as selected on load
+    selectChannel('main');
+
+    // ── File state ────────────────────────────────────────────────────────────
+    let videoFile = null;
+    let thumbFile = null;
+
+    function setupDropZone(zoneId, inputId, type) {
+      const zone  = document.getElementById(zoneId);
+      const input = document.getElementById(inputId);
+
+      zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('drag-over'); });
+      zone.addEventListener('dragleave', ()  => zone.classList.remove('drag-over'));
+      zone.addEventListener('drop', e => {
+        e.preventDefault();
+        zone.classList.remove('drag-over');
+        const file = e.dataTransfer.files[0];
+        if (file) handleFile(file, type);
+      });
+
+      input.addEventListener('change', () => {
+        if (input.files[0]) handleFile(input.files[0], type);
+      });
+    }
+
+    function handleFile(file, type) {
+      if (type === 'video') {
+        if (!file.name.toLowerCase().endsWith('.mp4')) {
+          showError('Video must be an .mp4 file.'); return;
+        }
+        videoFile = file;
+        document.getElementById('video-zone').classList.add('has-file');
+        document.getElementById('video-name').textContent = file.name;
+      } else {
+        const ok = ['.jpg','.jpeg','.png','.webp'].some(e => file.name.toLowerCase().endsWith(e));
+        if (!ok) { showError('Thumbnail must be JPG, PNG, or WEBP.'); return; }
+        thumbFile = file;
+        document.getElementById('thumb-zone').classList.add('has-file');
+        document.getElementById('thumb-name').textContent = file.name;
+        const preview = document.getElementById('thumb-preview');
+        preview.src = URL.createObjectURL(file);
+        preview.style.display = 'block';
+        document.getElementById('thumb-icon').style.display  = 'none';
+        document.getElementById('thumb-label').style.display = 'none';
+        document.getElementById('thumb-hint').style.display  = 'none';
+      }
+      clearError();
+      updateButton();
+    }
+
+    function updateButton() {
+      document.getElementById('upload-btn').disabled = !(videoFile && thumbFile);
+    }
+
+    setupDropZone('video-zone', 'video-input', 'video');
+    setupDropZone('thumb-zone', 'thumb-input', 'thumb');
+
+    // ── Upload ─────────────────────────────────────────────────────────────────
+    document.getElementById('upload-btn').addEventListener('click', async () => {
+      if (!videoFile || !thumbFile) return;
+
+      clearError();
+      resetSteps();
+      document.getElementById('status-panel').style.display = 'block';
+      document.getElementById('result').style.display = 'none';
+      document.getElementById('upload-btn').disabled = true;
+
+      const form = new FormData();
+      form.append('video',        videoFile);
+      form.append('thumbnail',    thumbFile);
+      form.append('mood',         document.getElementById('mood-input').value.trim());
+      form.append('ai_generated', document.getElementById('ai-generated').checked ? 'true' : 'false');
+      form.append('channel',      selectedChannel);
+
+      let jobId;
+      try {
+        const res  = await fetch('/upload', { method: 'POST', body: form });
+        const data = await res.json();
+        if (!res.ok || data.status !== 'started') {
+          showError(data.message || 'Upload failed to start.');
+          document.getElementById('upload-btn').disabled = false;
+          return;
+        }
+        jobId = data.job_id;
+      } catch (err) {
+        showError('Could not reach the server. Is app.py running?');
+        document.getElementById('upload-btn').disabled = false;
+        return;
+      }
+
+      // Open SSE stream
+      const es = new EventSource(`/stream/${jobId}`);
+      es.onmessage = e => {
+        const ev = JSON.parse(e.data);
+        handleEvent(ev);
+        if (ev.step === 'complete' || ev.step === 'error') es.close();
+      };
+      es.onerror = () => {
+        showError('Lost connection to server during upload.');
+        es.close();
+        document.getElementById('upload-btn').disabled = false;
+      };
+    });
+
+    // ── SSE event handler ─────────────────────────────────────────────────────
+    function handleEvent(ev) {
+      const { step, status } = ev;
+
+      if (step === 'analyse') {
+        setStep('analyse', status === 'skipped' ? 'skipped' : status);
+        if (status === 'done')    document.getElementById('detail-analyse').textContent = `${ev.frame_count} frames extracted`;
+        if (status === 'skipped') document.getElementById('detail-analyse').textContent = 'Skipped — using mood hint only';
+      }
+
+      else if (step === 'metadata') {
+        setStep('metadata', status);
+        if (status === 'done' && ev.title)
+          document.getElementById('detail-metadata').textContent = `"${ev.title}"`;
+      }
+
+      else if (step === 'upload') {
+        setStep('upload', status);
+        if (status === 'running' && ev.progress != null) {
+          document.getElementById('progress-wrap').style.display = 'block';
+          document.getElementById('progress-fill').style.width   = ev.progress + '%';
+          document.getElementById('detail-upload').textContent   = ev.progress + '%';
+        }
+        if (status === 'done') {
+          document.getElementById('progress-fill').style.width = '100%';
+          document.getElementById('detail-upload').textContent = 'Done';
+        }
+      }
+
+      else if (step === 'thumbnail') {
+        const s = (status === 'done' && ev.ok === false) ? 'skipped' : status;
+        setStep('thumbnail', s);
+        if (s === 'skipped')
+          document.getElementById('detail-thumbnail').textContent = 'Skipped — channel not verified (visit youtube.com/verify)';
+      }
+
+      else if (step === 'playlist') {
+        const s = (status === 'done' && ev.ok === false) ? 'skipped' : status;
+        setStep('playlist', s);
+      }
+
+      else if (step === 'complete') {
+        document.getElementById('yt-link').href      = ev.url;
+        document.getElementById('result').style.display = 'block';
+        document.getElementById('upload-btn').disabled  = false;
+      }
+
+      else if (step === 'error') {
+        showError(ev.message || 'An unknown error occurred during the pipeline.');
+        document.getElementById('upload-btn').disabled = false;
+      }
+    }
+
+    // ── UI helpers ────────────────────────────────────────────────────────────
+    const STEP_NAMES = ['analyse', 'metadata', 'upload', 'thumbnail', 'playlist'];
+
+    function setStep(name, status) {
+      const el = document.getElementById(`step-${name}`);
+      if (!el) return;
+      el.classList.remove('running', 'done', 'skipped', 'error');
+      el.classList.add(status);
+      const icon = el.querySelector('.step-icon');
+      icon.textContent = { done: '✓', skipped: '—', error: '✕', running: '' }[status] ?? '';
+    }
+
+    function resetSteps() {
+      STEP_NAMES.forEach((n, i) => {
+        const el = document.getElementById(`step-${n}`);
+        el.classList.remove('running', 'done', 'skipped', 'error');
+        el.querySelector('.step-icon').textContent = i + 1;
+        const detail = document.getElementById(`detail-${n}`);
+        if (detail) detail.textContent = '';
+      });
+      document.getElementById('progress-wrap').style.display = 'none';
+      document.getElementById('progress-fill').style.width = '0%';
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('error-msg');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    function clearError() {
+      document.getElementById('error-msg').style.display = 'none';
+    }
+  </script>
+</body>
+</html>

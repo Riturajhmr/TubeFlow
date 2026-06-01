@@ -1,0 +1,30 @@
+# ── Secrets & credentials (never commit) ─────────────────────────────────────
+.env
+.env.local
+.env.*.local
+credentials.json
+token.json
+token_*.json
+
+# ── Python ───────────────────────────────────────────────────────────────────
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.py[cod]
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# ── Runtime / logs ───────────────────────────────────────────────────────────
+.tmp/
+*.log
+
+# ── OS / editor ──────────────────────────────────────────────────────────────
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
